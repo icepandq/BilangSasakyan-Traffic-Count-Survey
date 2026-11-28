@@ -1,0 +1,14 @@
+$kind: http-request
+name: "FAIL: bad hour (25) -> 422"
+url: "{{base}}sessions.php"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: '{"site_id": 3, "enumerator_id": 2, "session_date": "2026-11-20", "start_hour": 25}'
+scripts:
+  - type: afterResponse
+    code: pm.test('Status is 422', function(){ pm.response.to.have.status(422); });
+    language: text/javascript
+order: 7000

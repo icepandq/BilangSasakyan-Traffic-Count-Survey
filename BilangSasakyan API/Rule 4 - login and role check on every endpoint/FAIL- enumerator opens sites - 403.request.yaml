@@ -1,0 +1,11 @@
+$kind: http-request
+name: "FAIL: enumerator opens sites -> 403"
+url: "{{base}}sites.php"
+method: GET
+headers:
+  Content-Type: application/json
+scripts:
+  - type: afterResponse
+    code: pm.test('Status is 403', function(){ pm.response.to.have.status(403); });
+    language: text/javascript
+order: 4000

@@ -1,0 +1,14 @@
+$kind: http-request
+name: "FAIL: duplicate vehicle type -> 409"
+url: "{{base}}counts.php"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: '{"session_id": 6, "vehicle_type": "car", "quantity": 5}'
+scripts:
+  - type: afterResponse
+    code: pm.test('Status is 409', function(){ pm.response.to.have.status(409); });
+    language: text/javascript
+order: 4000

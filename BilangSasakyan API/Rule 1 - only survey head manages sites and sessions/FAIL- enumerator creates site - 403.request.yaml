@@ -1,0 +1,14 @@
+$kind: http-request
+name: "FAIL: enumerator creates site -> 403"
+url: "{{base}}sites.php"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: '{"name": "X"}'
+scripts:
+  - type: afterResponse
+    code: pm.test('Status is 403', function(){ pm.response.to.have.status(403); });
+    language: text/javascript
+order: 2000
