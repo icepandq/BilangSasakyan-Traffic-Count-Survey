@@ -23,7 +23,15 @@ The planning office of Bagong Tanaw needs to know which intersections are busies
 The system finds the peak hour of each site (the hour with the most vehicles) and the percentage share of each vehicle type (tricycles, jeepneys, cars, trucks, motorcycles). It has to be computed and enforced in PHP because React runs in the user's browser and can be changed or bypassed, so the real totals, and the rules about who may enter or edit counts, must be checked on the server against the database.
 
 ### Rules (who can do what)
-- Only the survey head can create, edit and delete count sites, and only the survey head can create sessions and assign them to an enumerator.
-- An enumerator can enter counts only for sessions assigned to them; the PHP API rejects any attempt on another enumerator's session.
-- Once a session is submitted, the enumerator can no longer edit it or its counts.
-- Every PHP endpoint checks the logged-in user's role before doing anything, and users who are not logged in are refused.
+1. Only the survey head can create, edit and delete count sites, and only the survey head can create sessions and assign them to an enumerator.
+2. An enumerator can enter counts only for sessions assigned to them; the PHP API rejects any attempt on another enumerator's session (403).
+3. Once a session is submitted, the enumerator can no longer edit it or its counts (409).
+4. Every PHP endpoint checks the logged-in user's role before doing anything, and users who are not logged in are refused (401).
+5. A count needs a valid vehicle type and a whole-number quantity of 0 or more, and each vehicle type can have only one count per session (422 / 409).
+6. Peak hour and vehicle share are computed in PHP from submitted sessions only.
+
+### Demo logins
+| Username | Password | Role |
+| --- | --- | --- |
+| head | head@123 | Survey head |
+| enum1, enum2, enum3 | enum@123 | Enumerator |

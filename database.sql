@@ -1,7 +1,6 @@
--- Your tables and sample data.
--- The server imports this file into YOUR database whenever it changes
--- (that resets the tables, so keep your sample data in here).
--- Do NOT add CREATE DATABASE or USE lines; the server picks the database for you.
+-- BilangSasakyan: Traffic Count Survey
+-- Safe to import twice (drops tables first). No CREATE DATABASE / USE lines.
+-- Demo logins: head / head@123 (survey head), enum1, enum2, enum3 / enum@123 (enumerators)
 
 SET FOREIGN_KEY_CHECKS = 0;
 DROP TABLE IF EXISTS counts;
@@ -62,6 +61,8 @@ INSERT INTO count_sites (id, name, location_description, created_by) VALUES
  (2, 'Poblacion Crossing',  'Three-way junction near the town plaza', 1),
  (3, 'National Highway Gate', 'Barangay entrance, near the elementary school', 1);
 
+-- Sessions. 1-5 submitted (used for results). 6 = assigned to enum1 (PASS: enum1 may edit, FAIL: enum2 may not).
+-- 7 = submitted session of enum2 (FAIL: cannot be edited anymore).
 INSERT INTO sessions (id, site_id, enumerator_id, session_date, start_hour, status) VALUES
  (1, 1, 2, '2026-11-09', 7,  'submitted'),
  (2, 1, 2, '2026-11-09', 8,  'submitted'),
