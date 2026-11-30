@@ -1,84 +1,78 @@
 import { useEffect, useState } from 'react'
 import { api } from './api.js'
-
-// Example feature: Notes (Create, Read, Update, Delete).
-// Replace this with your own system, but keep the pattern:
-// React component -> api.js -> /api/<file>.php -> MySQL
+import Login from './pages/Login.jsx'
+import Sites from './pages/Sites.jsx'
+import Sessions from './pages/Sessions.jsx'
+import Results from './pages/Results.jsx'
+import MySessions from './pages/MySessions.jsx'
+import Counts from './pages/Counts.jsx'
 
 const isStaging = window.location.hostname.includes('-dev.')
 
+const TABS = {
+  survey_head: [['sites', 'Sites'], ['sessions', 'Sessions'], ['results', 'Results']],
+  enumerator: [['mine', 'My sessions']],
+}
+
 export default function App() {
-  const [notes, setNotes] = useState([])
-  const [title, setTitle] = useState('')
-  const [editing, setEditing] = useState(null)   // { id, title }
-  const [error, setError] = useState('')
-  const [loading, setLoading] = useState(true)
+  const [user, setUser] = useState(null)
+  const [checking, setChecking] = useState(true)
+  const [tab, setTab] = useState(null)
+  const [openId, setOpenId] = useState(null) // session whose counts are open
 
-  async function load() {
-    try {
-      setError('')
-      setNotes(await api.get('notes.php'))
-    } catch (e) {
-      setError(e.message)
-    } finally {
-      setLoading(false)
-    }
-  }
-  useEffect(() => { load() }, [])
+  // Who am I? (the PHP session cookie tells us)
+  useEffect(() => {
+    api.get('login.php').then(setUser).catch(() => setUser(null)).finally(() => setChecking(false))
+    const lost = () => { setUser(null); setOpenId(null) }
+    window.addEventListener('auth-lost', lost)
+    return () => window.removeEventListener('auth-lost', lost)
+  }, [])
 
-  async function add(e) {
-    e.preventDefault()
-    if (!title.trim()) return
-    try { await api.post('notes.php', { title }); setTitle(''); load() }
-    catch (e) { setError(e.message) }
+  function handleLogin(u) {
+    setUser(u)
+    setTab(TABS[u.role][0][0])
+    setOpenId(null)
   }
-  async function save(e) {
-    e.preventDefault()
-    try { await api.put(`notes.php?id=${editing.id}`, { title: editing.title }); setEditing(null); load() }
-    catch (e) { setError(e.message) }
+
+  async function logout() {
+    try { await api.del('login.php') } catch { /* ignore */ }
+    setUser(null); setTab(null); setOpenId(null)
   }
-  async function remove(id) {
-    if (!confirm('Delete this note?')) return
-    try { await api.del(`notes.php?id=${id}`); load() }
-    catch (e) { setError(e.message) }
-  }
+
+  if (checking) return <p className="muted center">Loading…</p>
+  if (!user) return <>{isStaging && <div className="staging">STAGING: dev branch</div>}<Login onLogin={handleLogin} /></>
+
+  const tabs = TABS[user.role] || []
+  const current = tab || tabs[0]?.[0]
 
   return (
-    <main className="wrap">
+    <>
       {isStaging && <div className="staging">STAGING: this is your dev branch, not the released version</div>}
-      <h1>IT304 Project Template</h1>
-      <p className="muted">React frontend → PHP API → MySQL. Replace this page with your own system.</p>
+      <header className="topbar">
+        <div className="brand">🚦 BilangSasakyan</div>
+        <div className="who">
+          <span className="small">{user.name} <span className="role">{user.role === 'survey_head' ? 'Survey head' : 'Enumerator'}</span></span>
+          <button className="ghost" onClick={logout}>Log out</button>
+        </div>
+      </header>
+      <nav className="tabs">
+        {tabs.map(([key, label]) => (
+          <button key={key} className={current === key && !openId ? 'tab active' : 'tab'} onClick={() => { setTab(key); setOpenId(null) }}>{label}</button>
+        ))}
+      </nav>
 
-      <form onSubmit={add} className="row">
-        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="New note…" maxLength={200} />
-        <button>Add</button>
-      </form>
-
-      {error && <p className="error">⚠ {error}</p>}
-      {loading ? <p className="muted">Loading…</p> : (
-        <ul className="list">
-          {notes.map((n) => (
-            <li key={n.id}>
-              {editing?.id === n.id ? (
-                <form onSubmit={save} className="row">
-                  <input value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} autoFocus />
-                  <button>Save</button>
-                  <button type="button" className="ghost" onClick={() => setEditing(null)}>Cancel</button>
-                </form>
-              ) : (
-                <>
-                  <span>{n.title}</span>
-                  <span className="actions">
-                    <button className="ghost" onClick={() => setEditing({ id: n.id, title: n.title })}>Edit</button>
-                    <button className="ghost danger" onClick={() => remove(n.id)}>Delete</button>
-                  </span>
-                </>
-              )}
-            </li>
-          ))}
-          {notes.length === 0 && <li className="muted">No notes yet.</li>}
-        </ul>
-      )}
-    </main>
+      <main className="wrap">
+        {openId ? (
+          <Counts sessionId={openId} user={user} onBack={() => setOpenId(null)} />
+        ) : (
+          <>
+            {user.role === 'survey_head' && current === 'sites' && <Sites />}
+            {user.role === 'survey_head' && current === 'sessions' && <Sessions onOpen={setOpenId} />}
+            {user.role === 'survey_head' && current === 'results' && <Results />}
+            {user.role === 'enumerator' && <MySessions onOpen={setOpenId} />}
+          </>
+        )}
+      </main>
+    </>
   )
 }
