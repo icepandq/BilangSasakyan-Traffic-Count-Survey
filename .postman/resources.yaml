@@ -1,0 +1,7 @@
+# Use this workspace to collaborate
+workspace:
+  id: f8d80a67-709e-432a-80af-e7a4e81401ca
+
+localResources:
+  collections:
+    - ../BilangSasakyan API
