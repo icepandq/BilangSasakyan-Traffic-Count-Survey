@@ -48,31 +48,44 @@ export default function App() {
   return (
     <>
       {isStaging && <div className="staging">STAGING: this is your dev branch, not the released version</div>}
-      <header className="topbar">
-        <div className="brand">🚦 BilangSasakyan</div>
-        <div className="who">
-          <span className="small">{user.name} <span className="role">{user.role === 'survey_head' ? 'Survey head' : 'Enumerator'}</span></span>
-          <button className="ghost" onClick={logout}>Log out</button>
-        </div>
-      </header>
-      <nav className="tabs">
-        {tabs.map(([key, label]) => (
-          <button key={key} className={current === key && !openId ? 'tab active' : 'tab'} onClick={() => { setTab(key); setOpenId(null) }}>{label}</button>
-        ))}
-      </nav>
+      <div className="app-layout">
+        <aside className="sidebar">
+          <div className="brand">
+            <span className="brand-mark" aria-hidden="true"><span /><span /><span /></span>
+            <span>BilangSasakyan</span>
+          </div>
+          <nav className="tabs" aria-label="Main navigation">
+            {tabs.map(([key, label]) => (
+              <button key={key} className={current === key && !openId ? 'tab active' : 'tab'} onClick={() => { setTab(key); setOpenId(null) }}>{label}</button>
+            ))}
+          </nav>
+          <div className="sidebar-bottom">
+            <div className="sidebar-user">
+              <span className="sidebar-avatar" aria-hidden="true">{user.name?.charAt(0).toUpperCase() || 'U'}</span>
+              <div className="sidebar-identity">
+                <strong>{user.name}</strong>
+                <span className="role">{user.role === 'survey_head' ? 'Survey head' : 'Enumerator'}</span>
+              </div>
+            </div>
+            <button className="ghost sidebar-logout" onClick={logout}>Log out</button>
+          </div>
+        </aside>
 
-      <main className="wrap">
-        {openId ? (
-          <Counts sessionId={openId} user={user} onBack={() => setOpenId(null)} />
-        ) : (
-          <>
-            {user.role === 'survey_head' && current === 'sites' && <Sites />}
-            {user.role === 'survey_head' && current === 'sessions' && <Sessions onOpen={setOpenId} />}
-            {user.role === 'survey_head' && current === 'results' && <Results />}
-            {user.role === 'enumerator' && <MySessions onOpen={setOpenId} />}
-          </>
-        )}
-      </main>
+        <main className="wrap">
+          <div key={openId ? `counts-${openId}` : current} className="view-transition">
+            {openId ? (
+              <Counts sessionId={openId} user={user} onBack={() => setOpenId(null)} />
+            ) : (
+              <>
+                {user.role === 'survey_head' && current === 'sites' && <Sites />}
+                {user.role === 'survey_head' && current === 'sessions' && <Sessions onOpen={setOpenId} />}
+                {user.role === 'survey_head' && current === 'results' && <Results />}
+                {user.role === 'enumerator' && <MySessions onOpen={setOpenId} />}
+              </>
+            )}
+          </div>
+        </main>
+      </div>
     </>
   )
 }

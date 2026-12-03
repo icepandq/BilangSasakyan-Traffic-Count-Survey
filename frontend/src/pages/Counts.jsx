@@ -44,9 +44,14 @@ export default function Counts({ sessionId, user, onBack }) {
     if (!Number.isInteger(q) || q < 0) return setError('Quantity must be a whole number, 0 or more.')
     setBusy(t); setError('')
     try {
-      if (counts[t]) await api.put(`counts.php?id=${counts[t].id}`, { quantity: q })
-      else await api.post('counts.php', { session_id: Number(sessionId), vehicle_type: t, quantity: q })
-      await load()
+      if (counts[t]) {
+        await api.put(`counts.php?id=${counts[t].id}`, { quantity: q })
+        setCounts((current) => ({ ...current, [t]: { ...current[t], quantity: q } }))
+      } else {
+        const result = await api.post('counts.php', { session_id: Number(sessionId), vehicle_type: t, quantity: q })
+        if (!Number.isInteger(result.id) || result.id < 1) throw new Error('The saved count could not be confirmed. Refresh this session before editing it again.')
+        setCounts((current) => ({ ...current, [t]: { id: result.id, quantity: q } }))
+      }
     } catch (e) { setError(e.message) } finally { setBusy('') }
   }
 
