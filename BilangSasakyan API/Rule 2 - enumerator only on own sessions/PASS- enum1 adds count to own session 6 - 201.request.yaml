@@ -1,0 +1,14 @@
+$kind: http-request
+name: "PASS: enum1 adds count to own session 6 -> 201"
+url: "{{base}}counts.php"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: '{"session_id": 6, "vehicle_type": "car", "quantity": 9}'
+scripts:
+  - type: afterResponse
+    code: pm.test('Status is 201', function(){ pm.response.to.have.status(201); });
+    language: text/javascript
+order: 3000

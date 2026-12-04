@@ -1,0 +1,14 @@
+$kind: http-request
+name: "FAIL: invalid vehicle type -> 422"
+url: "{{base}}counts.php"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: '{"session_id": 6, "vehicle_type": "bike", "quantity": 3}'
+scripts:
+  - type: afterResponse
+    code: pm.test('Status is 422', function(){ pm.response.to.have.status(422); });
+    language: text/javascript
+order: 2000

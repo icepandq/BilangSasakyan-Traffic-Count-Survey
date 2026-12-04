@@ -1,0 +1,4 @@
+$kind: collection
+description: Re-import database.sql, then run folders in order (Collection Runner).
+variables:
+  base: http://localhost/Final_Project/it304-3c-oco-luis-juaquin/api/

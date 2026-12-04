@@ -1,112 +1,37 @@
-# IT304 Project: Student Guide
+## My system: BilangSasakyan: Traffic Count Survey
 
-You are a **developer**. Your instructor is the **project manager (PM)**.
-You build your assigned system in this repo; the PM reviews and releases it.
+**Developer:** Luis Juaquin Oco (BSIT-3C)
 
-| Branch | Goes live at | Who controls it |
-|---|---|---|
-| `dev` | **Staging**: `https://3c-oco-dev.aws-deployhost.online` | You. Push anytime; it updates automatically within ~10 minutes. |
-| `main` | **Production**: `https://3c-oco.aws-deployhost.online` | The PM. Changes arrive by pull request and go live when the PM releases them. |
+### The problem in my own words
+The planning office of Bagong Tanaw needs to know which intersections are busiest before it decides where to put traffic lights. Right now, people stand at the intersection and tally vehicles on paper sheets, and someone has to type all of it into a computer later, which takes weeks. My system lets enumerators enter the counts on their phones while on site, and the computer works out the totals, the busiest hour and the share of each vehicle type automatically.
 
-Your 3c-oco, project status and deploy history: **https://aws-deployhost.online**
-Your deploy log and PHP errors: the **private log link** your instructor sends you (don't share it).
+### Roles
+| Role | What they can do |
+| --- | --- |
+| Survey head | Log in, view the project overview and date-filtered traffic analytics, add, edit, view and delete count sites, create sessions (date and hour) and assign them to an enumerator, view all counts, and see the peak hour and vehicle share results for every site. |
+| Enumerator | Log in, see only the sessions assigned to them, enter and update vehicle counts for those sessions, and submit a session when done. Cannot manage sites or see other enumerators' sessions. |
 
----
+### Resources (my database tables)
+| Resource | Fields |
+| --- | --- |
+| users | id, name, username, password_hash, role (survey_head / enumerator), created_at |
+| count_sites | id, name, location_description, created_by (user id), created_at |
+| sessions | id, site_id, enumerator_id (user id), session_date, start_hour, status (assigned / submitted), created_at |
+| counts | id, session_id, vehicle_type (tricycle / jeepney / car / truck / motorcycle), quantity, updated_at |
 
-## 1. Folder layout (don't rename these)
+### Key feature
+The system finds the peak hour of each site (the hour with the most vehicles) and the percentage share of each vehicle type (tricycles, jeepneys, cars, trucks, motorcycles). It has to be computed and enforced in PHP because React runs in the user's browser and can be changed or bypassed, so the real totals, and the rules about who may enter or edit counts, must be checked on the server against the database.
 
-```
-frontend/            React app (Vite)
-  src/               your React code
-  dist/              BUILT app. You must commit this!
-api/                 your PHP files (one file per resource, e.g. notes.php)
-  db.php             database connection + helpers (require it in every API file)
-database.sql         your tables + sample data
-```
+### Rules (who can do what)
+1. Only the survey head can create, edit and delete count sites, and only the survey head can create sessions and assign them to an enumerator.
+2. An enumerator can enter counts only for sessions assigned to them; the PHP API rejects any attempt on another enumerator's session (403).
+3. Once a session is submitted, the enumerator can no longer edit it or its counts (409).
+4. Every PHP endpoint checks the logged-in user's role before doing anything, and users who are not logged in are refused (401).
+5. A count needs a valid vehicle type and a whole-number quantity of 0 or more, and each vehicle type can have only one count per session (422 / 409).
+6. Peak hour and vehicle share are computed in PHP from submitted sessions only.
 
-## 2. First-time setup on your laptop (XAMPP)
-
-1. Clone the repo **into XAMPP's htdocs**:
-   - Windows: `C:\xampp\htdocs\`
-   - Mac: `/Applications/XAMPP/xamppfiles/htdocs/`
-   ```bash
-   git clone https://github.com/mit-adrian/it304-3c-oco-luis-juaquin.git
-   cd it304-3c-oco-luis-juaquin
-   git checkout dev
-   ```
-2. Start **Apache** and **MySQL** in XAMPP.
-3. In **phpMyAdmin** (http://localhost/phpmyadmin): create a database named `it304_local`, then **Import** `database.sql`.
-4. Copy `api/config.local.example.php` to `api/config.local.php`. Edit it only if your MySQL password isn't empty.
-5. Check the API: open `http://localhost/it304-3c-oco-luis-juaquin/api/health.php`. You should see `"db":"ok"`.
-6. Run the frontend:
-   ```bash
-   cd frontend
-   npm install
-   npm run dev
-   ```
-   Open the link it shows (usually http://localhost:5173). The example Notes app should load.
-
-## 3. Daily workflow
-
-```bash
-git checkout dev            # always work on dev
-# ...code...
-cd frontend && npm run build && cd ..     # REQUIRED before every push
-git add .
-git commit -m "Add request form"
-git push
-```
-Within ~10 minutes your **staging** link shows the new version. Test it there.
-
-### Ready for the PM to review?
-1. On GitHub: **Pull requests → New pull request → base: `main` ← compare: `dev`**
-2. Fill in the checklist and click **Create pull request**.
-3. The PM reviews it. If there are comments, fix them on `dev` and push; the PR updates by itself.
-4. After approval and merge, the PM **releases** it to production.
-
-## 4. Rules that make deployment work
-
-- **Always build before pushing:** `npm run build` inside `frontend/`, then commit `frontend/dist`. No `dist` means a failed deploy.
-- **Call your API with relative paths only:** `fetch('/api/requests.php')` or use `api.get('requests.php')` from `src/api.js`.
-  Never write `http://localhost/...` in React code.
-- **Start every PHP file in `api/` with** `require __DIR__ . '/db.php';` and use `db()` for queries.
-  Always use **prepared statements**: `db()->prepare('... WHERE id = ?')->execute([$id])`.
-- **Put every table and sample row in `database.sql`.**
-  - No `CREATE DATABASE` and no `USE` lines; the server picks your database.
-  - When `database.sql` changes, the server **resets your tables** and imports it again.
-- **Never commit passwords.** `api/config.local.php` is already in `.gitignore`. On the server, a separate config is provided for you.
-- **React Router works:** any non-file URL serves `index.html`.
-- **Store passwords with** `password_hash()` / `password_verify()`, never as plain text.
-
-## 5. When something breaks
-
-| Symptom | Where to look / fix |
-|---|---|
-| Status page says *"No built frontend found"* | You forgot `npm run build` or didn't commit `frontend/dist` |
-| Page loads but data doesn't | Open `/api/health.php` on your staging link; check **PHP errors** on your private log page |
-| `database.sql import failed` | SQL error in `database.sql`; test-import it in phpMyAdmin first |
-| Works locally, not on staging | A `localhost` URL in your code, or a table missing from `database.sql` |
-| Staging didn't update | Did you push to **dev**? Wait 10 minutes, then check the status page |
-| Blank page | Open the browser console (F12). Usually a JS error, or `dist` not rebuilt |
-
-## 6. Adding a new API resource (example)
-
-```php
-<?php // api/requests.php
-require __DIR__ . '/db.php';
-if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-    json_out(db()->query('SELECT * FROM requests ORDER BY id DESC')->fetchAll());
-}
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $in = json_in();
-    db()->prepare('INSERT INTO requests (name, purpose) VALUES (?, ?)')->execute([$in['name'] ?? '', $in['purpose'] ?? '']);
-    json_out(['id' => (int)db()->lastInsertId()], 201);
-}
-json_out(['error' => 'Method not allowed'], 405);
-```
-```jsx
-// in React
-const rows = await api.get('requests.php')
-await api.post('requests.php', { name, purpose })
-```
-And add the `requests` table to `database.sql`.
+### Demo logins
+| Username | Password | Role |
+| --- | --- | --- |
+| head | head@123 | Survey head |
+| enum1, enum2, enum3 | enum@123 | Enumerator |

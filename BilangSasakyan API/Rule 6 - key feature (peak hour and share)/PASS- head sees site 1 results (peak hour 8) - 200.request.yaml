@@ -1,0 +1,13 @@
+$kind: http-request
+name: "PASS: head sees site 1 results (peak hour 8) -> 200"
+url: "{{base}}results.php?site_id=1"
+method: GET
+headers:
+  Content-Type: application/json
+queryParams:
+  site_id: "1"
+scripts:
+  - type: afterResponse
+    code: pm.test('Status is 200', function(){ pm.response.to.have.status(200); });
+    language: text/javascript
+order: 4000

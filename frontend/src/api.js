@@ -7,11 +7,20 @@
 
 async function request(path, options = {}) {
   const res = await fetch(`/api/${path}`, {
+    credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
     ...options,
   })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`)
+  if (!res.ok) {
+    // Session expired / not logged in: tell App to show the login page again.
+    if (res.status === 401 && !path.startsWith('login.php')) {
+      window.dispatchEvent(new Event('auth-lost'))
+    }
+    const err = new Error(data.error || `Request failed (${res.status})`)
+    err.status = res.status
+    throw err
+  }
   return data
 }
 
