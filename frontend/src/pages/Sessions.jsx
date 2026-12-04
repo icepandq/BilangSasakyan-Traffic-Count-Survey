@@ -76,7 +76,7 @@ export default function Sessions({ onOpen }) {
   }
 
   return (
-    <section>
+    <section className="sessions-page">
       <div className="toolbar">
         <h2>Sessions</h2>
         <button onClick={() => { setFormError(''); setForm({ ...blank }) }}>+ New session</button>
@@ -135,8 +135,8 @@ export default function Sessions({ onOpen }) {
       <ErrorBox message={error} />
       {loading ? <p className="muted">Loading…</p> : (
         <ul className="list">
-          {rows.map((s) => (
-            <li key={s.id}>
+          {rows.map((s, index) => (
+            <li key={s.id} style={{ animationDelay: `${100 + index * 40}ms` }}>
               <div className="grow">
                 <strong>{s.site_name}</strong> <StatusBadge status={s.status} />
                 <div className="muted small">{fmtDate(s.session_date)} · {hourRange(s.start_hour)}</div>

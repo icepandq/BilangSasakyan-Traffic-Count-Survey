@@ -47,7 +47,7 @@ switch ($_SERVER['REQUEST_METHOD']) {
         $per = min(50, max(1, (int)($_GET['per_page'] ?? 20)));
         $page = max(1, (int)($_GET['page'] ?? 1));
         $c = db()->prepare('SELECT COUNT(*) FROM sessions se' . $w); $c->execute($args);
-        $s = db()->prepare(SESSION_SELECT . $w . " ORDER BY se.session_date DESC, se.start_hour LIMIT $per OFFSET " . (($page - 1) * $per));
+        $s = db()->prepare(SESSION_SELECT . $w . " ORDER BY se.session_date DESC, se.start_hour ASC, se.id DESC LIMIT $per OFFSET " . (($page - 1) * $per));
         $s->execute($args);
         json_out(['data' => $s->fetchAll(), 'page' => $page, 'per_page' => $per, 'total' => (int)$c->fetchColumn()]);
 
