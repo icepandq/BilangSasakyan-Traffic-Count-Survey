@@ -8,7 +8,7 @@ The planning office of Bagong Tanaw needs to know which intersections are busies
 ### Roles
 | Role | What they can do |
 | --- | --- |
-| Survey head | Log in, add, edit, view and delete count sites, create sessions (date and hour) and assign them to an enumerator, view all counts, and see the peak hour and vehicle share results for every site. |
+| Survey head | Log in, view the project overview and date-filtered traffic analytics, add, edit, view and delete count sites, create sessions (date and hour) and assign them to an enumerator, view all counts, and see the peak hour and vehicle share results for every site. |
 | Enumerator | Log in, see only the sessions assigned to them, enter and update vehicle counts for those sessions, and submit a session when done. Cannot manage sites or see other enumerators' sessions. |
 
 ### Resources (my database tables)

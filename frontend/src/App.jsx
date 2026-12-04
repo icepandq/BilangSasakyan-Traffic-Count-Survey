@@ -6,11 +6,12 @@ import Sessions from './pages/Sessions.jsx'
 import Results from './pages/Results.jsx'
 import MySessions from './pages/MySessions.jsx'
 import Counts from './pages/Counts.jsx'
+import Overview from './pages/Overview.jsx'
 
 const isStaging = window.location.hostname.includes('-dev.')
 
 const TABS = {
-  survey_head: [['sites', 'Sites'], ['sessions', 'Sessions'], ['results', 'Results']],
+  survey_head: [['overview', 'Overview'], ['sites', 'Sites'], ['sessions', 'Sessions'], ['results', 'Results']],
   enumerator: [['mine', 'My sessions']],
 }
 
@@ -78,6 +79,7 @@ export default function App() {
             ) : (
               <>
                 {user.role === 'survey_head' && current === 'sites' && <Sites />}
+                {user.role === 'survey_head' && current === 'overview' && <Overview />}
                 {user.role === 'survey_head' && current === 'sessions' && <Sessions onOpen={setOpenId} />}
                 {user.role === 'survey_head' && current === 'results' && <Results />}
                 {user.role === 'enumerator' && <MySessions onOpen={setOpenId} />}

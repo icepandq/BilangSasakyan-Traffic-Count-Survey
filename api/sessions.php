@@ -1,6 +1,6 @@
 <?php
 // Sessions
-//   GET [?id=] [?site_id= &date= &status= &page= &per_page=]   (head: all, enumerator: only their own)
+//   GET [?id=] [?site_id= &date= &from_date= &to_date= &status= &page= &per_page=] (head: all, enumerator: only their own)
 //   POST {site_id, enumerator_id, session_date, start_hour}    (head only)
 //   PUT ?id= {site_id, enumerator_id, session_date, start_hour} (head)  |  PUT ?id= {status:"submitted"} (own enumerator)
 //   DELETE ?id=                                                 (head only)
@@ -39,6 +39,14 @@ switch ($_SERVER['REQUEST_METHOD']) {
         if (!$isHead) { $where[] = 'se.enumerator_id = ?'; $args[] = $user['id']; }   // Rule 2: only their own
         if (!empty($_GET['site_id'])) { $where[] = 'se.site_id = ?'; $args[] = (int)$_GET['site_id']; }
         if (!empty($_GET['date'])) { $where[] = 'se.session_date = ?'; $args[] = (string)$_GET['date']; }
+        $fromDate = $_GET['from_date'] ?? null;
+        $toDate = $_GET['to_date'] ?? null;
+        if ($fromDate !== null && !valid_date($fromDate)) json_out(['error' => 'from_date must be YYYY-MM-DD'], 422);
+        if ($toDate !== null && !valid_date($toDate)) json_out(['error' => 'to_date must be YYYY-MM-DD'], 422);
+        if ($fromDate !== null && $toDate !== null && $fromDate > $toDate)
+            json_out(['error' => 'from_date must be on or before to_date'], 422);
+        if ($fromDate !== null) { $where[] = 'se.session_date >= ?'; $args[] = $fromDate; }
+        if ($toDate !== null) { $where[] = 'se.session_date <= ?'; $args[] = $toDate; }
         if (!empty($_GET['status'])) {
             if (!in_array($_GET['status'], ['assigned', 'submitted'], true)) json_out(['error' => 'Invalid status'], 422);
             $where[] = 'se.status = ?'; $args[] = $_GET['status'];
