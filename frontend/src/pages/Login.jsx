@@ -61,6 +61,18 @@ export default function Login({ onLogin }) {
               <ErrorBox message={error} />
               <button disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}<span aria-hidden="true">→</span></button>
             </form>
+            <section className="demo-accounts" aria-label="Demo accounts">
+              <h3>Demo accounts</h3>
+              <div className="demo-account-row">
+                <strong>Survey head</strong>
+                <span>head / head@123</span>
+              </div>
+              <div className="demo-account-row">
+                <strong>Enumerator</strong>
+                <span>enum1, enum2, enum3 / enum@123</span>
+              </div>
+            </section>
+            <p className="demo-note">Sample credentials for testing only.</p>
             <p className="login-secure"><span aria-hidden="true">◆</span> Secure access for authorized survey staff</p>
           </div>
         </section>
