@@ -1,11 +1,16 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api.js'
-import { ErrorBox, Pagination, StatusBadge, fmtDate, hourRange } from '../ui.jsx'
+import { DateTile, EmptyState, ErrorBox, Icon, ListSkeleton, PageHeader, Pagination, Segmented, StatusBadge, hourRange, fmtDate } from '../ui.jsx'
 
 const PER = 20
+const STATUS = [
+  { value: '', label: 'All' },
+  { value: 'assigned', label: 'To do' },
+  { value: 'submitted', label: 'Submitted' },
+]
 
 // Enumerator: only the sessions assigned to me (the API enforces this too).
-export default function MySessions({ onOpen }) {
+export default function MySessions({ user, onOpen }) {
   const [status, setStatus] = useState('')
   const [date, setDate] = useState('')
   const [page, setPage] = useState(1)
@@ -27,32 +32,42 @@ export default function MySessions({ onOpen }) {
     return () => { off = true }
   }, [status, date, page])
 
+  const first = (user?.name || '').split(' ')[0]
+  const filtered = status || date
+
   return (
     <section>
-      <div className="toolbar"><h2>My sessions</h2></div>
+      <PageHeader title={first ? `Hi, ${first}` : 'My sessions'} subtitle="Open a session and tally vehicles as they pass. Submit when the hour is done." />
       <div className="filters">
-        <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1) }} aria-label="Filter by status">
-          <option value="">Any status</option>
-          <option value="assigned">To do (assigned)</option>
-          <option value="submitted">Submitted</option>
-        </select>
+        <Segmented label="Filter by status" value={status} options={STATUS} onChange={(v) => { setStatus(v); setPage(1) }} />
         <input type="date" value={date} onChange={(e) => { setDate(e.target.value); setPage(1) }} aria-label="Filter by date" />
-        {(status || date) && <button className="ghost" onClick={() => { setStatus(''); setDate(''); setPage(1) }}>Clear</button>}
+        {date && <button className="ghost" onClick={() => { setDate(''); setPage(1) }}><Icon name="x" size={15} />Clear date</button>}
       </div>
 
       <ErrorBox message={error} />
-      {loading ? <p className="muted">Loading…</p> : (
+      {loading ? <ListSkeleton rows={3} /> : rows.length === 0 ? (
+        <EmptyState icon="mine" title={filtered ? 'No sessions match these filters' : 'Nothing assigned yet'}>
+          {filtered ? 'Change the status or date to see more.' : 'When the survey head assigns you a session, it will appear here.'}
+        </EmptyState>
+      ) : (
         <ul className="list">
           {rows.map((s) => (
             <li key={s.id}>
+              <DateTile date={s.session_date} />
               <div className="grow">
                 <strong>{s.site_name}</strong> <StatusBadge status={s.status} />
-                <div className="muted small">{fmtDate(s.session_date)} · {hourRange(s.start_hour)}</div>
+                <div className="meta-line muted small">
+                  <span><Icon name="calendar" size={14} />{fmtDate(s.session_date)}</span>
+                  <span><Icon name="clock" size={14} />{hourRange(s.start_hour)}</span>
+                </div>
               </div>
-              <button onClick={() => onOpen(s.id)}>{s.status === 'assigned' ? 'Enter counts' : 'View'}</button>
+              <span className="actions">
+                <button className={s.status === 'assigned' ? '' : 'ghost'} onClick={() => onOpen(s.id)}>
+                  {s.status === 'assigned' ? 'Enter counts' : 'View'}<Icon name="next" size={16} />
+                </button>
+              </span>
             </li>
           ))}
-          {rows.length === 0 && <li className="muted">No sessions assigned to you yet.</li>}
         </ul>
       )}
       <Pagination page={page} total={total} per={PER} onPage={setPage} />

@@ -1,10 +1,16 @@
 import { useState } from 'react'
 import { api } from '../api.js'
-import { ErrorBox } from '../ui.jsx'
+import { BrandMark, ErrorBox, Icon, VEHICLES, VEHICLE_TYPES } from '../ui.jsx'
+
+const DEMOS = [
+  { role: 'Survey head', username: 'head', password: 'head@123' },
+  { role: 'Enumerator', username: 'enum1', password: 'enum@123' },
+]
 
 export default function Login({ onLogin }) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [show, setShow] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -25,55 +31,51 @@ export default function Login({ onLogin }) {
     <main className="login">
       <div className="login-card">
         <section className="login-intro" aria-label="About BilangSasakyan">
-          <div className="login-brand">
-            <span className="login-mark" aria-hidden="true">
-              <span />
-              <span />
-              <span />
-            </span>
-            <span>BilangSasakyan</span>
-          </div>
+          <div className="brand"><BrandMark /><span>BilangSasakyan</span></div>
           <div className="login-message">
-            <p className="login-eyebrow">BAGONG TANAW PLANNING OFFICE</p>
-            <h1>Every journey<br />starts with insight.</h1>
-            <p className="login-description">
-              A thoughtful way to gather the traffic data that helps our communities move forward.
-            </p>
+            <h1>Know when and where your roads run busiest.</h1>
+            <p>Log hourly vehicle counts in the field, then see the peak hour and vehicle mix for every count site.</p>
           </div>
-          <div className="login-footer">
-            <span className="login-footer-line" />
-            <span>Traffic Count Survey</span>
+          <div>
+            <div className="road" aria-hidden="true">
+              {VEHICLE_TYPES.map((t, i) => <span key={t} className="road-vehicle" style={{ '--i': i }}>{VEHICLES[t].icon}</span>)}
+            </div>
+            <p className="login-org">Bagong Tanaw Planning Office</p>
           </div>
         </section>
 
         <section className="login-content">
           <div className="login-form-wrap">
-            <p className="login-eyebrow">WELCOME BACK</p>
-            <h2>Sign in to your account</h2>
-            <p className="login-subtitle">Enter your credentials to continue to the survey workspace.</p>
+            <h2>Sign in</h2>
+            <p className="login-subtitle">Use your survey account to open your workspace.</p>
             <form onSubmit={submit} className="stack login-form">
               <label>Username
                 <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" required autoFocus />
               </label>
               <label>Password
-                <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+                <span className="pw">
+                  <input type={show ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+                  <button type="button" className="ghost icon-btn" onClick={() => setShow((s) => !s)} aria-label={show ? 'Hide password' : 'Show password'}>
+                    <Icon name={show ? 'eyeOff' : 'eye'} size={18} />
+                  </button>
+                </span>
               </label>
               <ErrorBox message={error} />
-              <button disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}<span aria-hidden="true">→</span></button>
+              <button className="btn-lg" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
             </form>
-            <section className="demo-accounts" aria-label="Demo accounts">
-              <h3>Demo accounts</h3>
-              <div className="demo-account-row">
-                <strong>Survey head</strong>
-                <span>head / head@123</span>
+
+            <section className="demo" aria-label="Demo accounts">
+              <p className="demo-title">Try a demo account</p>
+              <div className="demo-list">
+                {DEMOS.map((d) => (
+                  <button key={d.username} type="button" className="ghost demo-btn" onClick={() => { setUsername(d.username); setPassword(d.password); setError('') }}>
+                    <strong>{d.role}</strong>
+                    <span>{d.username}</span>
+                  </button>
+                ))}
               </div>
-              <div className="demo-account-row">
-                <strong>Enumerator</strong>
-                <span>enum1, enum2, enum3 / enum@123</span>
-              </div>
+              <p className="muted small">Fills the form for you. Enumerators also include enum2 and enum3 (password enum@123). Sample credentials for testing only.</p>
             </section>
-            <p className="demo-note">Sample credentials for testing only.</p>
-            <p className="login-secure"><span aria-hidden="true">◆</span> Secure access for authorized survey staff</p>
           </div>
         </section>
       </div>

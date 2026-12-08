@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api.js'
-import { ErrorBox, Pagination, StatusBadge, fmtDate, fmtHour, hourRange } from '../ui.jsx'
+import { Avatar, DateTile, EmptyState, ErrorBox, Icon, ListSkeleton, Modal, PageHeader, Pagination, StatusBadge, confirmDialog, fmtDate, fmtHour, hourRange, toast } from '../ui.jsx'
 
 const PER = 20
 const HOURS = Array.from({ length: 24 }, (_, h) => h)
@@ -18,6 +18,7 @@ export default function Sessions({ onOpen }) {
   const [error, setError] = useState('')
   const [form, setForm] = useState(null)
   const [formError, setFormError] = useState('')
+  const [saving, setSaving] = useState(false)
   const [tick, setTick] = useState(0)
 
   useEffect(() => {
@@ -54,19 +55,29 @@ export default function Sessions({ onOpen }) {
       start_hour: Number(form.start_hour),
     }
     if (!body.site_id || !body.enumerator_id || !body.session_date) return setFormError('Choose a site, an enumerator and a date.')
+    setSaving(true)
     try {
       if (form.id) await api.put(`sessions.php?id=${form.id}`, body)
       else await api.post('sessions.php', body)
+      toast(form.id ? 'Session updated' : 'Session created')
       setForm(null)
       setTick((t) => t + 1)
     } catch (err) {
       setFormError(err.message)
+    } finally {
+      setSaving(false)
     }
   }
 
   async function remove(s) {
-    if (!confirm(`Delete this session at ${s.site_name} (${fmtDate(s.session_date)}, ${fmtHour(s.start_hour)})?\n\nIts counts will be deleted too.`)) return
-    try { await api.del(`sessions.php?id=${s.id}`); setTick((t) => t + 1) }
+    const ok = await confirmDialog({
+      title: 'Delete this session?',
+      message: `${s.site_name} on ${fmtDate(s.session_date)} at ${fmtHour(s.start_hour)} will be removed with all of its counts. This can’t be undone.`,
+      confirmLabel: 'Delete session',
+      tone: 'danger',
+    })
+    if (!ok) return
+    try { await api.del(`sessions.php?id=${s.id}`); toast('Session deleted'); setTick((t) => t + 1) }
     catch (err) { setError(err.message) }
   }
 
@@ -74,46 +85,49 @@ export default function Sessions({ onOpen }) {
     setFormError('')
     setForm({ id: s.id, site_id: Number(s.site_id), enumerator_id: Number(s.enumerator_id), session_date: s.session_date, start_hour: Number(s.start_hour) })
   }
+  const filtered = filters.site_id || filters.date || filters.status
 
   return (
-    <section className="sessions-page">
-      <div className="toolbar">
-        <h2>Sessions</h2>
-        <button onClick={() => { setFormError(''); setForm({ ...blank }) }}>+ New session</button>
-      </div>
+    <section>
+      <PageHeader title="Sessions" subtitle="Schedule one-hour counts and assign each to an enumerator.">
+        <button onClick={() => { setFormError(''); setForm({ ...blank }) }}><Icon name="plus" size={17} />New session</button>
+      </PageHeader>
 
       {form && (
-        <form onSubmit={save} className="card stack">
-          <h3>{form.id ? 'Edit session' : 'New session'}</h3>
-          {sites.length === 0 && <p className="muted">Add a count site first (Sites tab).</p>}
-          <div className="grid2">
-            <label>Count site
-              <select value={form.site_id} required onChange={(e) => setForm({ ...form, site_id: e.target.value })}>
-                <option value="">Choose…</option>
-                {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
-            </label>
-            <label>Assign to enumerator
-              <select value={form.enumerator_id} required onChange={(e) => setForm({ ...form, enumerator_id: e.target.value })}>
-                <option value="">Choose…</option>
-                {enums.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-              </select>
-            </label>
-            <label>Date
-              <input type="date" value={form.session_date} required onChange={(e) => setForm({ ...form, session_date: e.target.value })} />
-            </label>
-            <label>Start hour
-              <select value={form.start_hour} onChange={(e) => setForm({ ...form, start_hour: e.target.value })}>
-                {HOURS.map((h) => <option key={h} value={h}>{hourRange(h)}</option>)}
-              </select>
-            </label>
-          </div>
-          <ErrorBox message={formError} />
-          <div className="row">
-            <button>Save</button>
-            <button type="button" className="ghost" onClick={() => setForm(null)}>Cancel</button>
-          </div>
-        </form>
+        <Modal title={form.id ? 'Edit session' : 'New session'} onClose={() => setForm(null)}>
+          <form onSubmit={save}>
+            <div className="modal-body stack">
+              {sites.length === 0 && <p className="notice"><Icon name="info" size={18} />Add a count site first, from the Sites tab.</p>}
+              <div className="grid2">
+                <label>Count site
+                  <select value={form.site_id} required autoFocus onChange={(e) => setForm({ ...form, site_id: e.target.value })}>
+                    <option value="">Choose…</option>
+                    {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  </select>
+                </label>
+                <label>Assign to enumerator
+                  <select value={form.enumerator_id} required onChange={(e) => setForm({ ...form, enumerator_id: e.target.value })}>
+                    <option value="">Choose…</option>
+                    {enums.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+                  </select>
+                </label>
+                <label>Date
+                  <input type="date" value={form.session_date} required onChange={(e) => setForm({ ...form, session_date: e.target.value })} />
+                </label>
+                <label>Start hour
+                  <select value={form.start_hour} onChange={(e) => setForm({ ...form, start_hour: e.target.value })}>
+                    {HOURS.map((h) => <option key={h} value={h}>{hourRange(h)}</option>)}
+                  </select>
+                </label>
+              </div>
+              <ErrorBox message={formError} />
+            </div>
+            <div className="modal-actions">
+              <button type="button" className="ghost" onClick={() => setForm(null)}>Cancel</button>
+              <button disabled={saving}>{saving ? 'Saving…' : form.id ? 'Save changes' : 'Create session'}</button>
+            </div>
+          </form>
+        </Modal>
       )}
 
       <div className="filters">
@@ -127,29 +141,37 @@ export default function Sessions({ onOpen }) {
           <option value="assigned">Assigned</option>
           <option value="submitted">Submitted</option>
         </select>
-        {(filters.site_id || filters.date || filters.status) && (
-          <button className="ghost" onClick={() => { setFilters({ site_id: '', date: '', status: '' }); setPage(1) }}>Clear</button>
+        {filtered && (
+          <button className="ghost" onClick={() => { setFilters({ site_id: '', date: '', status: '' }); setPage(1) }}><Icon name="x" size={15} />Clear</button>
         )}
+        {!loading && <span className="muted small filter-count">{total} {total === 1 ? 'session' : 'sessions'}</span>}
       </div>
 
       <ErrorBox message={error} />
-      {loading ? <p className="muted">Loading…</p> : (
+      {loading ? <ListSkeleton /> : rows.length === 0 ? (
+        <EmptyState icon="sessions" title={filtered ? 'No sessions match these filters' : 'No sessions scheduled'}>
+          {filtered ? 'Change or clear the filters to see more.' : 'Create a session to assign a count to an enumerator.'}
+        </EmptyState>
+      ) : (
         <ul className="list">
-          {rows.map((s, index) => (
-            <li key={s.id} style={{ animationDelay: `${100 + index * 40}ms` }}>
+          {rows.map((s) => (
+            <li key={s.id}>
+              <DateTile date={s.session_date} />
               <div className="grow">
                 <strong>{s.site_name}</strong> <StatusBadge status={s.status} />
-                <div className="muted small">{fmtDate(s.session_date)} · {hourRange(s.start_hour)}</div>
-                <div className="muted small">Enumerator: {s.enumerator_name}</div>
+                <div className="meta-line muted small">
+                  <span><Icon name="calendar" size={14} />{fmtDate(s.session_date)}</span>
+                  <span><Icon name="clock" size={14} />{hourRange(s.start_hour)}</span>
+                  <span><Avatar name={s.enumerator_name} size={18} />{s.enumerator_name}</span>
+                </div>
               </div>
               <span className="actions">
-                <button className="ghost" onClick={() => onOpen(s.id)}>Counts</button>
-                <button className="ghost" onClick={() => edit(s)}>Edit</button>
-                <button className="ghost danger" onClick={() => remove(s)}>Delete</button>
+                <button className="ghost" onClick={() => onOpen(s.id)} aria-label={`Open counts for ${s.site_name}`}><Icon name="results" size={16} /><span className="btn-label">Counts</span></button>
+                <button className="ghost" onClick={() => edit(s)} aria-label={`Edit session at ${s.site_name}`}><Icon name="edit" size={16} /><span className="btn-label">Edit</span></button>
+                <button className="ghost danger" onClick={() => remove(s)} aria-label={`Delete session at ${s.site_name}`}><Icon name="trash" size={16} /><span className="btn-label">Delete</span></button>
               </span>
             </li>
           ))}
-          {rows.length === 0 && <li className="muted">No sessions found.</li>}
         </ul>
       )}
       <Pagination page={page} total={total} per={PER} onPage={setPage} />

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api.js'
-import { ErrorBox, StatusBadge, VEHICLES, VEHICLE_TYPES, fmtDate, hourRange } from '../ui.jsx'
+import { ErrorBox, Icon, Skeleton, StatusBadge, VEHICLES, VEHICLE_TYPES, VehicleTile, confirmDialog, fmtDate, hourRange, toast, vehicleColor } from '../ui.jsx'
 
 // Counts for one session, one row per vehicle type.
 // Enumerator + own + still 'assigned'  -> can add / change / remove counts and submit.
@@ -32,16 +32,17 @@ export default function Counts({ sessionId, user, onBack }) {
   useEffect(() => { load() }, [load])
 
   const editable = user.role === 'enumerator' && session?.status === 'assigned'
-  const isDirty = (t) => (counts[t] ? drafts[t] !== counts[t].quantity : false)
+  const isDirty = (t) => (counts[t] ? drafts[t] !== counts[t].quantity : Number(drafts[t]) > 0)
   const anyDirty = VEHICLE_TYPES.some(isDirty)
   const total = VEHICLE_TYPES.reduce((n, t) => n + (counts[t]?.quantity || 0), 0)
 
+  const fail = (message) => { setError(message); toast(message, 'error') }
   const setDraft = (t, v) => setDrafts((d) => ({ ...d, [t]: v }))
   const bump = (t, by) => setDraft(t, Math.max(0, (Number(drafts[t]) || 0) + by))
 
   async function save(t) {
     const q = Number(drafts[t])
-    if (!Number.isInteger(q) || q < 0) return setError('Quantity must be a whole number, 0 or more.')
+    if (!Number.isInteger(q) || q < 0) return fail('Quantity must be a whole number, 0 or more.')
     setBusy(t); setError('')
     try {
       if (counts[t]) {
@@ -52,69 +53,140 @@ export default function Counts({ sessionId, user, onBack }) {
         if (!Number.isInteger(result.id) || result.id < 1) throw new Error('The saved count could not be confirmed. Refresh this session before editing it again.')
         setCounts((current) => ({ ...current, [t]: { id: result.id, quantity: q } }))
       }
-    } catch (e) { setError(e.message) } finally { setBusy('') }
+      setDraft(t, q)
+      toast(`${VEHICLES[t].label} saved`)
+    } catch (e) { fail(e.message) } finally { setBusy('') }
   }
 
   async function remove(t) {
-    if (!confirm(`Remove the ${VEHICLES[t].label.toLowerCase()} count?`)) return
+    const ok = await confirmDialog({
+      title: `Remove the ${VEHICLES[t].label.toLowerCase()} count?`,
+      message: 'The saved number for this vehicle type will be cleared. You can enter it again afterwards.',
+      confirmLabel: 'Remove count',
+      tone: 'danger',
+    })
+    if (!ok) return
     setBusy(t); setError('')
-    try { await api.del(`counts.php?id=${counts[t].id}`); await load() }
-    catch (e) { setError(e.message) } finally { setBusy('') }
+    try { await api.del(`counts.php?id=${counts[t].id}`); await load(); toast(`${VEHICLES[t].label} count removed`) }
+    catch (e) { fail(e.message) } finally { setBusy('') }
   }
 
   async function submit() {
-    if (anyDirty) return setError('You have unsaved changes. Save them first, then submit.')
-    if (!confirm('Submit this session?\n\nAfter submitting you can no longer change its counts.')) return
+    if (anyDirty) return fail('You have unsaved changes. Save them first, then submit.')
+    const ok = await confirmDialog({
+      title: 'Submit this session?',
+      message: `${total.toLocaleString()} vehicles will be submitted for ${session.site_name}. After submitting you can no longer change its counts.`,
+      confirmLabel: 'Submit session',
+    })
+    if (!ok) return
     setBusy('submit'); setError('')
-    try { await api.put(`sessions.php?id=${sessionId}`, { status: 'submitted' }); await load() }
-    catch (e) { setError(e.message) } finally { setBusy('') }
+    try { await api.put(`sessions.php?id=${sessionId}`, { status: 'submitted' }); await load(); toast('Session submitted') }
+    catch (e) { fail(e.message) } finally { setBusy('') }
   }
 
-  if (loading) return <p className="muted">Loading…</p>
-  if (!session) return (<section><button className="ghost" onClick={onBack}>← Back</button><ErrorBox message={error} /></section>)
+  const back = (
+    <button className="ghost back-btn" onClick={onBack}>
+      <Icon name="back" size={16} />{user.role === 'survey_head' ? 'Back to sessions' : 'Back to my sessions'}
+    </button>
+  )
+
+  if (loading) {
+    return (
+      <section>
+        {back}
+        <div className="session-hero skeleton-hero"><Skeleton h={28} w="40%" /><Skeleton h={14} w="60%" /></div>
+      </section>
+    )
+  }
+  if (!session) return (<section>{back}<ErrorBox message={error} /></section>)
 
   return (
-    <section>
-      <button className="ghost" onClick={onBack}>← Back</button>
-      <div className="card">
-        <h2>{session.site_name} <StatusBadge status={session.status} /></h2>
-        <p className="muted">{fmtDate(session.session_date)} · {hourRange(session.start_hour)} · {session.enumerator_name}</p>
-        <p><strong>{total}</strong> vehicles saved</p>
+    <section className="counts-page">
+      {back}
+      <div className="session-hero">
+        <div className="hero-main">
+          <div className="hero-title">
+            <h1>{session.site_name}</h1>
+            <StatusBadge status={session.status} />
+          </div>
+          <ul className="hero-meta">
+            <li><Icon name="calendar" size={16} />{fmtDate(session.session_date)}</li>
+            <li><Icon name="clock" size={16} />{hourRange(session.start_hour)}</li>
+            <li><Icon name="user" size={16} />{session.enumerator_name}</li>
+          </ul>
+        </div>
+        <div className="hero-total">
+          <strong>{total.toLocaleString()}</strong>
+          <span>vehicles saved</span>
+        </div>
       </div>
 
       {!editable && (
         <p className="notice">
-          {session.status === 'submitted' ? '🔒 This session was submitted and is locked.' : '👁 Read only: only the assigned enumerator enters counts.'}
+          <Icon name={session.status === 'submitted' ? 'lock' : 'eye'} size={18} />
+          {session.status === 'submitted' ? 'This session was submitted and is locked.' : 'Read only: only the assigned enumerator enters counts.'}
         </p>
       )}
       <ErrorBox message={error} />
 
-      <ul className="list">
-        {VEHICLE_TYPES.map((t) => (
-          <li key={t} className="count-row">
-            <div className="vtype">{VEHICLES[t].icon} {VEHICLES[t].label}</div>
-            {editable ? (
-              <div className="counter">
-                <button className="ghost round" onClick={() => bump(t, -1)} disabled={busy === t} aria-label={`Minus one ${t}`}>−</button>
-                <input type="number" inputMode="numeric" min="0" max="100000" value={drafts[t]} aria-label={`${VEHICLES[t].label} quantity`}
-                  onChange={(e) => setDraft(t, e.target.value === '' ? '' : Number(e.target.value))} />
-                <button className="ghost round" onClick={() => bump(t, 1)} disabled={busy === t} aria-label={`Plus one ${t}`}>+</button>
-                <button onClick={() => save(t)} disabled={busy === t || (counts[t] && !isDirty(t))}>
-                  {counts[t] ? (isDirty(t) ? 'Save' : 'Saved ✓') : 'Save'}
-                </button>
-                {counts[t] && <button className="ghost danger" onClick={() => remove(t)} disabled={busy === t}>Remove</button>}
-              </div>
-            ) : (
-              <strong className="qty">{counts[t] ? counts[t].quantity : '—'}</strong>
-            )}
-          </li>
-        ))}
+      <ul className="list count-list">
+        {VEHICLE_TYPES.map((t) => {
+          const dirty = isDirty(t)
+          const q = counts[t]?.quantity
+          const share = total && q ? Math.round((q / total) * 100) : 0
+          return (
+            <li key={t} className={`count-row${dirty ? ' dirty' : ''}`} style={{ '--c': vehicleColor(t) }}>
+              {editable ? (
+                <form className="count-form" onSubmit={(e) => { e.preventDefault(); save(t) }}>
+                  <div className="vtype">
+                    <VehicleTile type={t} />
+                    <div>
+                      <strong>{VEHICLES[t].label}</strong>
+                      <span className={`vstatus${dirty ? ' warn' : ''}`}>{dirty ? 'Unsaved changes' : counts[t] ? 'Saved' : 'Not counted yet'}</span>
+                    </div>
+                  </div>
+                  <div className="counter">
+                    <button type="button" className="ghost round" onClick={() => bump(t, -1)} disabled={busy === t} aria-label={`Minus one ${t}`}><Icon name="minus" size={22} /></button>
+                    <input type="number" inputMode="numeric" min="0" max="100000" value={drafts[t]} aria-label={`${VEHICLES[t].label} quantity`}
+                      onFocus={(e) => e.target.select()}
+                      onChange={(e) => setDraft(t, e.target.value === '' ? '' : Number(e.target.value))} />
+                    <button type="button" className="ghost round" onClick={() => bump(t, 1)} disabled={busy === t} aria-label={`Plus one ${t}`}><Icon name="plus" size={22} /></button>
+                  </div>
+                  <div className="count-actions">
+                    <button type="submit" disabled={busy === t || (counts[t] && !dirty)}>
+                      {counts[t] ? (dirty ? 'Save' : <>Saved<Icon name="check" size={16} /></>) : 'Save'}
+                    </button>
+                    {counts[t] && <button type="button" className="ghost danger icon-btn" onClick={() => remove(t)} disabled={busy === t} aria-label={`Remove ${VEHICLES[t].label.toLowerCase()} count`} title="Remove count"><Icon name="trash" size={17} /></button>}
+                  </div>
+                </form>
+              ) : (
+                <div className="count-readonly">
+                  <div className="vtype">
+                    <VehicleTile type={t} />
+                    <div>
+                      <strong>{VEHICLES[t].label}</strong>
+                      <span className="vstatus">{q !== undefined ? `${share}% of total` : 'Not counted'}</span>
+                    </div>
+                  </div>
+                  <div className="ro-bar" aria-hidden="true"><span style={{ width: `${share}%` }} /></div>
+                  <strong className="qty">{q !== undefined ? q.toLocaleString() : '—'}</strong>
+                </div>
+              )}
+            </li>
+          )
+        })}
       </ul>
 
       {editable && (
-        <button className="wide" onClick={submit} disabled={busy === 'submit'}>
-          {busy === 'submit' ? 'Submitting…' : 'Submit session'}
-        </button>
+        <div className="submit-bar">
+          <div>
+            <strong>{total.toLocaleString()} vehicles saved</strong>
+            <span className={anyDirty ? 'warn' : 'muted'}>{anyDirty ? 'You have unsaved changes' : 'Ready to submit when the hour is done'}</span>
+          </div>
+          <button onClick={submit} disabled={busy === 'submit'}>
+            {busy === 'submit' ? 'Submitting…' : 'Submit session'}
+          </button>
+        </div>
       )}
     </section>
   )

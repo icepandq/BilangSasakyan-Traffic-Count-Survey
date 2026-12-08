@@ -7,12 +7,13 @@ import Results from './pages/Results.jsx'
 import MySessions from './pages/MySessions.jsx'
 import Counts from './pages/Counts.jsx'
 import Overview from './pages/Overview.jsx'
+import { Avatar, BrandMark, DialogHost, Icon, ToastHost, useTheme } from './ui.jsx'
 
 const isStaging = window.location.hostname.includes('-dev.')
 
 const TABS = {
-  survey_head: [['overview', 'Overview'], ['sites', 'Sites'], ['sessions', 'Sessions'], ['results', 'Results']],
-  enumerator: [['mine', 'My sessions']],
+  survey_head: [['overview', 'Overview', 'overview'], ['sites', 'Sites', 'sites'], ['sessions', 'Sessions', 'sessions'], ['results', 'Results', 'results']],
+  enumerator: [['mine', 'My sessions', 'mine']],
 }
 
 export default function App() {
@@ -20,6 +21,7 @@ export default function App() {
   const [checking, setChecking] = useState(true)
   const [tab, setTab] = useState(null)
   const [openId, setOpenId] = useState(null) // session whose counts are open
+  const [theme, toggleTheme] = useTheme()
 
   // Who am I? (the PHP session cookie tells us)
   useEffect(() => {
@@ -28,6 +30,14 @@ export default function App() {
     window.addEventListener('auth-lost', lost)
     return () => window.removeEventListener('auth-lost', lost)
   }, [])
+
+  const tabs = user ? TABS[user.role] || [] : []
+  const current = tab || tabs[0]?.[0]
+
+  useEffect(() => {
+    const label = tabs.find(([key]) => key === current)?.[1]
+    document.title = user && label ? `${openId ? 'Session counts' : label} – BilangSasakyan` : 'BilangSasakyan – Traffic Count Survey'
+  }, [user, current, openId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function handleLogin(u) {
     setUser(u)
@@ -40,40 +50,74 @@ export default function App() {
     setUser(null); setTab(null); setOpenId(null)
   }
 
-  if (checking) return <p className="muted center">Loading…</p>
-  if (!user) return <>{isStaging && <div className="staging">STAGING: dev branch</div>}<Login onLogin={handleLogin} /></>
+  const themeButton = (
+    <button type="button" className="ghost icon-btn theme-btn" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} title={theme === 'dark' ? 'Light theme' : 'Dark theme'}>
+      <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={18} />
+    </button>
+  )
 
-  const tabs = TABS[user.role] || []
-  const current = tab || tabs[0]?.[0]
+  if (checking) {
+    return (
+      <div className="boot" role="status" aria-label="Loading">
+        <BrandMark size={48} />
+      </div>
+    )
+  }
+
+  if (!user) {
+    return (
+      <>
+        {isStaging && <div className="staging">Staging: dev branch</div>}
+        <Login onLogin={handleLogin} />
+        <div className="login-theme">{themeButton}</div>
+        <ToastHost />
+      </>
+    )
+  }
+
+  const roleLabel = user.role === 'survey_head' ? 'Survey head' : 'Enumerator'
+  const go = (key) => { setTab(key); setOpenId(null); window.scrollTo({ top: 0 }) }
 
   return (
     <>
-      {isStaging && <div className="staging">STAGING: this is your dev branch, not the released version</div>}
-      <div className="app-layout">
+      {isStaging && <div className="staging">Staging: this is your dev branch, not the released version</div>}
+      <div className={`app-layout${openId ? ' in-detail' : ''}`}>
         <aside className="sidebar">
-          <div className="brand">
-            <span className="brand-mark" aria-hidden="true"><span /><span /><span /></span>
-            <span>BilangSasakyan</span>
-          </div>
-          <nav className="tabs" aria-label="Main navigation">
-            {tabs.map(([key, label]) => (
-              <button key={key} className={current === key && !openId ? 'tab active' : 'tab'} onClick={() => { setTab(key); setOpenId(null) }}>{label}</button>
+          <div className="brand"><BrandMark /><span>BilangSasakyan</span></div>
+          <nav className="nav" aria-label="Main navigation">
+            {tabs.map(([key, label, icon]) => (
+              <button key={key} className={current === key ? 'nav-item active' : 'nav-item'} aria-current={current === key ? 'page' : undefined} onClick={() => go(key)}>
+                <Icon name={icon} size={19} />{label}
+              </button>
             ))}
           </nav>
           <div className="sidebar-bottom">
-            <div className="sidebar-user">
-              <span className="sidebar-avatar" aria-hidden="true">{user.name?.charAt(0).toUpperCase() || 'U'}</span>
-              <div className="sidebar-identity">
-                <strong>{user.name}</strong>
-                <span className="role">{user.role === 'survey_head' ? 'Survey head' : 'Enumerator'}</span>
+            <div className="side-user">
+              <Avatar name={user.name} size={38} />
+              <div className="side-identity">
+                <strong title={user.name}>{user.name}</strong>
+                <span>{roleLabel}</span>
               </div>
             </div>
-            <button className="ghost sidebar-logout" onClick={logout}>Log out</button>
+            <div className="side-actions">
+              <button type="button" className="side-btn" onClick={toggleTheme}>
+                <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={17} />{theme === 'dark' ? 'Light' : 'Dark'}
+              </button>
+              <button type="button" className="side-btn" onClick={logout}><Icon name="logout" size={17} />Log out</button>
+            </div>
           </div>
         </aside>
 
+        <header className="topbar">
+          <div className="brand"><BrandMark size={30} /><span>BilangSasakyan</span></div>
+          <div className="topbar-actions">
+            {themeButton}
+            <button type="button" className="ghost icon-btn" onClick={logout} aria-label="Log out" title={`Log out ${user.name}`}><Icon name="logout" size={18} /></button>
+          </div>
+        </header>
+
         <main className="wrap">
-          <div key={openId ? `counts-${openId}` : current} className="view-transition">
+          <div key={openId ? `counts-${openId}` : current} className="view">
             {openId ? (
               <Counts sessionId={openId} user={user} onBack={() => setOpenId(null)} />
             ) : (
@@ -82,12 +126,24 @@ export default function App() {
                 {user.role === 'survey_head' && current === 'overview' && <Overview />}
                 {user.role === 'survey_head' && current === 'sessions' && <Sessions onOpen={setOpenId} />}
                 {user.role === 'survey_head' && current === 'results' && <Results />}
-                {user.role === 'enumerator' && <MySessions onOpen={setOpenId} />}
+                {user.role === 'enumerator' && <MySessions user={user} onOpen={setOpenId} />}
               </>
             )}
           </div>
         </main>
+
+        {tabs.length > 1 && (
+          <nav className="bottom-nav" aria-label="Main navigation">
+            {tabs.map(([key, label, icon]) => (
+              <button key={key} className={current === key ? 'bnav-item active' : 'bnav-item'} aria-current={current === key ? 'page' : undefined} onClick={() => go(key)}>
+                <Icon name={icon} size={21} /><span>{label}</span>
+              </button>
+            ))}
+          </nav>
+        )}
       </div>
+      <DialogHost />
+      <ToastHost />
     </>
   )
 }
